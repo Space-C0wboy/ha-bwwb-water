@@ -80,18 +80,14 @@ def build_statistics(
 ) -> tuple[list[StatisticData], list[StatisticData]]:
     """Rebuild both series. Same start times every run, so re-imports overwrite.
 
+    `bills` holds one bill per meter-read date (see `current_bills`).
+
     `volume_before` and `money_before` are the sums already recorded where the oldest bill starts.
     A series that has one continues from it; one without starts with a zero baseline row.
     """
     if not bills:
         return [], []
-    # A re-issued bill shares its meter-read date with the original; keep the newest invoice.
-    latest: dict[date, Bill] = {}
-    for bill in bills:
-        kept = latest.get(bill.present_read_date)
-        if kept is None or bill.invoice_date > kept.invoice_date:
-            latest[bill.present_read_date] = bill
-    ordered = sorted(latest.values(), key=lambda b: b.present_read_date)
+    ordered = sorted(bills, key=lambda b: b.present_read_date)
 
     first = ordered[0]
     baseline = _start(first.previous_read_date, tz)

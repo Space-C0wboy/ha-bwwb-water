@@ -80,8 +80,9 @@ def _scheduled_attrs(data: CAWData) -> dict[str, Any]:
             amount=nxt.amount,
             funding_source=nxt.funding_source,
         )
-    if data.payments.completed:
-        last = data.payments.completed[0]
+    # The history table may also list payments that did not go through.
+    last = next((p for p in data.payments.completed if p.status == "Complete"), None)
+    if last:
         attrs.update(
             last_payment_date=last.payment_date.isoformat(),
             last_payment_amount=last.amount,
@@ -126,12 +127,12 @@ SENSORS: tuple[CAWSensorDescription, ...] = (
             {"previous_read_date": d.latest.previous_read_date.isoformat()} if d.latest else {}
         ),
     ),
+    # No state_class on the period sensors: one bill's amount is not a running total to sum.
     CAWSensorDescription(
         key="current_period_ccf",
         name="Current Period Usage",
         icon="mdi:water",
         device_class=SensorDeviceClass.WATER,
-        state_class=SensorStateClass.TOTAL,
         native_unit_of_measurement=UnitOfVolume.CENTUM_CUBIC_FEET,
         suggested_unit_of_measurement=UnitOfVolume.CENTUM_CUBIC_FEET,
         value_fn=_latest(lambda b: b.consumption),
@@ -142,7 +143,6 @@ SENSORS: tuple[CAWSensorDescription, ...] = (
         name="Previous Period Usage",
         icon="mdi:water-outline",
         device_class=SensorDeviceClass.WATER,
-        state_class=SensorStateClass.TOTAL,
         native_unit_of_measurement=UnitOfVolume.CENTUM_CUBIC_FEET,
         suggested_unit_of_measurement=UnitOfVolume.CENTUM_CUBIC_FEET,
         value_fn=_previous(lambda b: b.consumption),

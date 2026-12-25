@@ -13,6 +13,7 @@ from pytest_homeassistant_custom_component.components.recorder.common import (
     async_wait_recording_done,
 )
 
+from custom_components.bwwb_water.parsers import current_bills
 from custom_components.bwwb_water.statistics import (
     async_import_bill_statistics,
     build_statistics,
@@ -90,7 +91,7 @@ def test_reissued_bill_keeps_latest_invoice():
     original = make_bill(date(2026, 9, 2), 939, 4)
     reissued = replace(original, invoice_date=date(2026, 9, 10), water_charges=40.00)
     for bills in ([original, reissued], [reissued, original]):
-        consumption, cost = build_statistics([BILLS[date(2026, 8, 4)], *bills], TZ)
+        consumption, cost = build_statistics(current_bills([BILLS[date(2026, 8, 4)], *bills]), TZ)
         assert [r["sum"] for r in consumption] == [0.0, 500.0, 900.0]
         assert cost[-1]["state"] == round(40.00 + 56.02, 2)
 

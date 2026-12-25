@@ -6,7 +6,7 @@
 
 Monthly meter reads, usage, bills, balance and autopay status from the Central Alabama Water customer portal, plus Energy-dashboard statistics with real billed water + sewer cost.
 
-Birmingham Water Works Board became **Central Alabama Water** in 2026 and moved its customer portal to `schedulepayment.com/alabama`. v2.0.0 of this integration talks to that portal directly. **The Playwright sidecar is no longer needed for water.**
+Birmingham Water Works Board became **Central Alabama Water** in 2026 and moved its customer portal to `schedulepayment.com/alabama`. v2.0.0 of this integration talks to that portal directly. **The Playwright sidecar is no longer needed, and the old `auth-service/` directory has been removed.** If you still run a copy of it, stop it: it gave its cached login token to any caller on the network who knew the username.
 
 ## Installation
 
@@ -30,8 +30,10 @@ Upgrading from v1: just update and restart. The existing entry migrates automati
 | Last Bill Due Date | date | |
 | Water Charges | USD | Latest bill's water total; attribute `line_items` |
 | Sewer Charges | USD | Latest bill's Jefferson County sewer total, `0` when the bill has no sewer section; attribute `line_items` |
-| Scheduled Payment | — | e.g. `Waiting for bill`; last payment in attributes |
+| Scheduled Payment | — | e.g. `Waiting for bill`; last payment in attributes (only payments the portal marks `Complete`) |
 | Days Until Due | d | `0` when nothing is owed (attribute `paid: true`); negative when past due |
+
+The two period usage sensors have no long-term statistics: each holds one bill's amount, which Home Assistant cannot sum correctly. If you updated from a version that recorded them, Developer tools → Statistics reports that they no longer have a state class, and you can delete those old statistics there. For usage over time, use the statistics below.
 
 ## Energy dashboard
 
@@ -56,10 +58,7 @@ If two accounts already shared the ids before this change, their old rows stay m
 ## Troubleshooting
 
 - **invalid_auth**: check that you can log in at https://schedulepayment.com/alabama.
+- A session that the portal ends right after a good login does not ask for your password again. The update fails and the next poll retries (during setup it shows as **cannot_connect**).
 - **portal_changed**: the portal's pages changed; open an issue with debug logs (`custom_components.bwwb_water: debug`).
-
-## The `auth-service/` directory
-
-It holds a Playwright sidecar still used by the separate Southern Company / Alabama Power integration. This integration no longer uses it.
 
 Not affiliated with Central Alabama Water.

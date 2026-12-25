@@ -73,14 +73,18 @@ class CAWClient:
 
     async def _request(self, method: str, path: str, **kwargs) -> _Response:
         url = URL(self._base_url + path, encoded=True)
+        # The query carries the account number and error text reaches the log.
+        page, _, query = path.partition("?")
         try:
             async with self._session.request(method, url, timeout=TIMEOUT, **kwargs) as resp:
                 body = await resp.read()
                 if resp.status >= 400:
-                    raise CAWConnectionError(f"{method} {path} returned HTTP {resp.status}")
+                    raise CAWConnectionError(f"{method} {page} returned HTTP {resp.status}")
                 return _Response(body=body, content_type=resp.content_type)
         except (aiohttp.ClientError, TimeoutError) as err:
-            raise CAWConnectionError(f"{method} {path} failed: {err}") from err
+            # aiohttp puts the full URL in some of its messages.
+            reason = type(err).__name__ if query else err
+            raise CAWConnectionError(f"{method} {page} failed: {reason}") from err
 
     async def login(self) -> None:
         page = await self._request("GET", PORTAL_PATH)
@@ -114,9 +118,12 @@ class CAWClient:
             await self.login()
             resp = await self._request("GET", path)
             if resp.is_login_page:
-                raise CAWAuthError("the portal ended the session right after logging in")
+                # The password was just accepted, so retry on the next poll; no reauth.
+                raise CAWConnectionError("the portal ended the session right after logging in")
         if resp.is_unexpected_page:
-            raise CAWPortalChangedError(f"{path} returned a page without the logged-in menu")
+            raise CAWPortalChangedError(
+                f"{path.partition('?')[0]} returned a page without the logged-in menu"
+            )
         return resp
 
     async def get_summary_html(self) -> str:

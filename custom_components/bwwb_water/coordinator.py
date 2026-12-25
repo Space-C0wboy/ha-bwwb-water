@@ -20,6 +20,7 @@ from .parsers import (
     PortalParseError,
     bill_from_dict,
     bill_to_dict,
+    current_bills,
     parse_bill_pdf,
     parse_payments,
     parse_statement_list,
@@ -107,7 +108,7 @@ class CAWCoordinator(DataUpdateCoordinator[CAWData]):
             self._bills[key] = bill
             added = True
 
-        bills = sorted(self._bills.values(), key=lambda b: b.present_read_date)
+        bills = current_bills(self._bills.values())
         if added:
             await self._store.async_save(
                 {"bills": {k: bill_to_dict(b) for k, b in self._bills.items()}}
