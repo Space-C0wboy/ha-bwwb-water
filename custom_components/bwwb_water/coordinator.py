@@ -114,6 +114,6 @@ class CAWCoordinator(DataUpdateCoordinator[CAWData]):
             )
             self._statistics_imported = False  # stays False, so retried, if the import fails
         if bills and not self._statistics_imported:
-            await async_import_bill_statistics(self.hass, bills)
+            await async_import_bill_statistics(self.hass, summary.account_number, bills)
             self._statistics_imported = True
         return CAWData(summary=summary, payments=payments, bills=bills)

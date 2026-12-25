@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import date, datetime, time, timedelta, tzinfo
 
 from homeassistant.components.recorder import get_instance
@@ -16,30 +17,55 @@ from homeassistant.components.recorder.statistics import (
 )
 from homeassistant.const import UnitOfVolume
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
+from homeassistant.util import slugify
 from homeassistant.util.unit_conversion import VolumeConverter
 
-from .const import CCF_TO_FT3, DOMAIN, NAME, STAT_CONSUMPTION, STAT_COST
+from .const import CCF_TO_FT3, DOMAIN, NAME, STAT_CONSUMPTION, STAT_COST, STORAGE_VERSION
 from .parsers import Bill
 
-CONSUMPTION_METADATA = StatisticMetaData(
-    mean_type=StatisticMeanType.NONE,
-    has_sum=True,
-    name=f"{NAME} consumption",
-    source=DOMAIN,
-    statistic_id=STAT_CONSUMPTION,
-    unit_class=VolumeConverter.UNIT_CLASS,
-    unit_of_measurement=UnitOfVolume.CUBIC_FEET,
-)
-COST_METADATA = StatisticMetaData(
-    mean_type=StatisticMeanType.NONE,
-    has_sum=True,
-    name=f"{NAME} cost",
-    source=DOMAIN,
-    statistic_id=STAT_COST,
-    unit_class=None,
-    unit_of_measurement=None,
-)
+
+async def _async_owns_plain_ids(hass: HomeAssistant, account_number: str) -> bool:
+    """Whether this account has the statistic ids without an account number.
+
+    The first account to import takes them, so existing dashboards keep working. The claim outlives
+    the config entry: a re-added account gets its history back and another account can't write to it.
+    """
+    # Entries set up in parallel; without the lock two accounts could both claim the ids.
+    async with hass.data.setdefault(f"{DOMAIN}_statistics_lock", asyncio.Lock()):
+        store: Store[dict] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.statistics_owner")
+        owner = await store.async_load()
+        if owner is None:
+            owner = {"account_number": account_number}
+            await store.async_save(owner)
+    return owner["account_number"] == account_number
+
+
+def _metadata(account_number: str | None) -> tuple[StatisticMetaData, StatisticMetaData]:
+    """Consumption and cost metadata; None gives the plain ids."""
+    suffix = f"_{slugify(account_number)}" if account_number else ""
+    name = f"{NAME} {account_number}" if account_number else NAME
+    return (
+        StatisticMetaData(
+            mean_type=StatisticMeanType.NONE,
+            has_sum=True,
+            name=f"{name} consumption",
+            source=DOMAIN,
+            statistic_id=f"{STAT_CONSUMPTION}{suffix}",
+            unit_class=VolumeConverter.UNIT_CLASS,
+            unit_of_measurement=UnitOfVolume.CUBIC_FEET,
+        ),
+        StatisticMetaData(
+            mean_type=StatisticMeanType.NONE,
+            has_sum=True,
+            name=f"{name} cost",
+            source=DOMAIN,
+            statistic_id=f"{STAT_COST}{suffix}",
+            unit_class=None,
+            unit_of_measurement=None,
+        ),
+    )
 
 
 def _start(day: date, tz: tzinfo) -> datetime:
@@ -99,9 +125,14 @@ def build_statistics(
     return consumption, cost
 
 
-async def async_import_bill_statistics(hass: HomeAssistant, bills: list[Bill]) -> None:
+async def async_import_bill_statistics(
+    hass: HomeAssistant, account_number: str, bills: list[Bill]
+) -> None:
     if not bills:
         return
+    plain = await _async_owns_plain_ids(hass, account_number)
+    consumption_meta, cost_meta = _metadata(None if plain else account_number)
+    consumption_id, cost_id = consumption_meta["statistic_id"], cost_meta["statistic_id"]
     tz = dt_util.get_default_time_zone()
     baseline = _start(min(bills, key=lambda b: b.present_read_date).previous_read_date, tz)
     # The portal lists about 12 statements. If the bill cache was lost (entry re-added), older
@@ -111,7 +142,7 @@ async def async_import_bill_statistics(hass: HomeAssistant, bills: list[Bill]) -
         hass,
         dt_util.utc_from_timestamp(0),
         baseline + timedelta(seconds=1),  # the end is exclusive
-        {STAT_CONSUMPTION, STAT_COST},
+        {consumption_id, cost_id},
         "hour",
         {VolumeConverter.UNIT_CLASS: UnitOfVolume.CUBIC_FEET},
         {"sum"},
@@ -121,8 +152,6 @@ async def async_import_bill_statistics(hass: HomeAssistant, bills: list[Bill]) -
         rows = recorded.get(statistic_id)
         return rows[-1]["sum"] if rows else None
 
-    consumption, cost = build_statistics(
-        bills, tz, sum_before(STAT_CONSUMPTION), sum_before(STAT_COST)
-    )
-    async_add_external_statistics(hass, CONSUMPTION_METADATA, consumption)
-    async_add_external_statistics(hass, COST_METADATA, cost)
+    consumption, cost = build_statistics(bills, tz, sum_before(consumption_id), sum_before(cost_id))
+    async_add_external_statistics(hass, consumption_meta, consumption)
+    async_add_external_statistics(hass, cost_meta, cost)

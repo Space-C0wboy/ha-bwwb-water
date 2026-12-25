@@ -42,6 +42,10 @@ The integration imports two long-term statistics, each with one data point per b
 
 Settings → Dashboards → Energy → Water consumption → add **Central Alabama Water consumption**, and choose "Use an entity tracking the total costs" → **Central Alabama Water cost**.
 
+The first account you set up uses those two ids. Any other account gets its own pair that ends in its account number, for example `bwwb_water:water_consumption_123456789`, shown as **Central Alabama Water 123456789 consumption**. Add that pair to the Energy dashboard too. This also applies when you move house and replace the old account.
+
+If two accounts already shared the ids before this change, their old rows stay mixed. Delete both statistics under Developer tools → Statistics, then reload the integration to rebuild them from the saved bills. If you removed the old account before updating, the new account takes over the plain ids; delete the old statistics first if you want them separate.
+
 ## Data notes
 
 - Reads are monthly; the portal offers no daily or hourly data. Each month shows as one bar on its read date.
