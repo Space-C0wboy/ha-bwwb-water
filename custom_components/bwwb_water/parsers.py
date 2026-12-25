@@ -249,7 +249,13 @@ def parse_bill_text(text: str) -> Bill:
         "meter readings",
     )
     water = _search(rf"TOTAL Water Charges\s*({_MONEY})", text, "water charges")
-    sewer = _search(rf"TOTAL Sewer Charges\s*({_MONEY})", text, "sewer charges")
+    sewer_charges, sewer_line_items = 0.0, ()
+    # A water-only bill has no sewer section. Any sign of one still has to parse, so a changed
+    # layout is an error and not a $0.00 sewer charge.
+    if re.search(r"TOTAL Sewer|SEWER CHARGES|SEWER SERVICE(?!\s*\$0\.00)", text):
+        sewer = _search(rf"TOTAL Sewer Charges\s*({_MONEY})", text, "sewer charges")
+        sewer_charges = _money(sewer[1])
+        sewer_line_items = _line_items(text, r"[A-Z ]+ SEWER CHARGES", "TOTAL Sewer Charges")
     return Bill(
         invoice_date=_date(invoice[1]),
         due_date=_date(due[1]),
@@ -263,11 +269,11 @@ def parse_bill_text(text: str) -> Bill:
         present_read_date=_date(meter[5]),
         consumption=_number(meter[6]),
         water_charges=_money(water[1]),
-        sewer_charges=_money(sewer[1]),
+        sewer_charges=sewer_charges,
         # Headings are upper case ("CAW WATER CHARGES" / "BWWB WATER CHARGES");
         # the TOTAL lines are mixed case, so the case-sensitive match can't confuse them.
         water_line_items=_line_items(text, r"[A-Z]+ WATER CHARGES", "TOTAL Water Charges"),
-        sewer_line_items=_line_items(text, r"[A-Z ]+ SEWER CHARGES", "TOTAL Sewer Charges"),
+        sewer_line_items=sewer_line_items,
     )
 
 
