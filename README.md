@@ -30,7 +30,7 @@ Upgrading from v1: just update and restart. The existing entry migrates automati
 | Last Bill Due Date | date | |
 | Water Charges | USD | Latest bill's water total; attribute `line_items` |
 | Sewer Charges | USD | Latest bill's Jefferson County sewer total, `0` when the bill has no sewer section; attribute `line_items` |
-| Scheduled Payment | — | e.g. `Waiting for bill`; last payment in attributes |
+| Scheduled Payment | — | e.g. `Waiting for bill`; last payment in attributes (only payments the portal marks `Complete`) |
 | Days Until Due | d | `0` when nothing is owed (attribute `paid: true`); negative when past due |
 
 ## Energy dashboard

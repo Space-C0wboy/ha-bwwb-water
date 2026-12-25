@@ -80,8 +80,9 @@ def _scheduled_attrs(data: CAWData) -> dict[str, Any]:
             amount=nxt.amount,
             funding_source=nxt.funding_source,
         )
-    if data.payments.completed:
-        last = data.payments.completed[0]
+    # The history table may also list payments that did not go through.
+    last = next((p for p in data.payments.completed if p.status == "Complete"), None)
+    if last:
         attrs.update(
             last_payment_date=last.payment_date.isoformat(),
             last_payment_amount=last.amount,
