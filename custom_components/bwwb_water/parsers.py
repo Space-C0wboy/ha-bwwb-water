@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
 from io import BytesIO
@@ -191,6 +192,19 @@ class Bill:
     sewer_charges: float
     water_line_items: tuple[LineItem, ...]
     sewer_line_items: tuple[LineItem, ...]
+
+
+def current_bills(bills: Iterable[Bill]) -> list[Bill]:
+    """One bill per meter-read date, oldest first.
+
+    A re-issued bill shares its read date with the original; the newest invoice wins.
+    """
+    latest: dict[date, Bill] = {}
+    for bill in bills:
+        kept = latest.get(bill.present_read_date)
+        if kept is None or bill.invoice_date > kept.invoice_date:
+            latest[bill.present_read_date] = bill
+    return sorted(latest.values(), key=lambda b: b.present_read_date)
 
 
 _LONG_DATE = r"\d{2}/\d{2}/\d{4}"
