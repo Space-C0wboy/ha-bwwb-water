@@ -100,7 +100,7 @@ async def test_expired_session_relogs_once(session):
         assert "Logout" in await client.get_statement_history_html()
 
 
-async def test_expired_session_twice_is_auth_error(session):
+async def test_expired_session_twice_is_connection_error(session):
     client = CAWClient(session, "TESTUSER", "pw")
     with aioresponses() as m:
         html(m, "get", BASE, LOGIN)
@@ -110,7 +110,7 @@ async def test_expired_session_twice_is_auth_error(session):
         html(m, "get", BASE, LOGIN)
         html(m, "post", f"{BASE}/Home/Login", SUMMARY)
         html(m, "get", f"{BASE}/Payment/SingleAccountPaymentSummary", LOGIN)
-        with pytest.raises(CAWAuthError):
+        with pytest.raises(CAWConnectionError):
             await client.get_payments_html()
 
 
@@ -145,3 +145,23 @@ async def test_statement_error_page_is_portal_changed_not_auth(session):
         html(m, "get", PDF_URL, "<html>Error</html>")
         with pytest.raises(CAWPortalChangedError):
             await client.get_statement_pdf("999900001111", date(2026, 9, 2))
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        {"status": 503},
+        {"exception": aiohttp.ClientConnectionError(f"Connection timeout to host {PDF_URL}")},
+        {"body": "<html>Error</html>", "content_type": "text/html"},
+    ],
+)
+async def test_statement_errors_leave_out_the_account_number(session, failure):
+    client = CAWClient(session, "TESTUSER", "pw")
+    with aioresponses() as m:
+        html(m, "get", BASE, LOGIN)
+        html(m, "post", f"{BASE}/Home/Login", SUMMARY)
+        m.get(PDF_URL, **failure)
+        with pytest.raises((CAWConnectionError, CAWPortalChangedError)) as err:
+            await client.get_statement_pdf("999900001111", date(2026, 9, 2))
+    assert "ViewStatement" in str(err.value)
+    assert "999900001111" not in str(err.value)

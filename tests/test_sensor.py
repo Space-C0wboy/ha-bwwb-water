@@ -8,8 +8,8 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.bwwb_water.coordinator import CAWData
-from custom_components.bwwb_water.parsers import AccountSummary, Payments
-from custom_components.bwwb_water.sensor import days_until_due
+from custom_components.bwwb_water.parsers import AccountSummary, CompletedPayment, Payments
+from custom_components.bwwb_water.sensor import _scheduled_attrs, days_until_due
 
 from .common import BILLS, FakeClient, fake_parse_bill_pdf
 
@@ -81,6 +81,11 @@ async def test_sensor_attributes(hass, entry):
     )
 
 
+async def test_period_usage_records_no_statistics(hass, entry):
+    for key in ("current_period_ccf", "prev_period_ccf"):
+        assert "state_class" not in state(hass, entry, key).attributes, key
+
+
 def data_with(balance: float, bills=None) -> CAWData:
     bills = [BILLS[d] for d in sorted(BILLS)] if bills is None else bills
     return CAWData(AccountSummary("999900001111", balance, None), Payments((), ()), bills)
@@ -102,3 +107,14 @@ def test_days_until_due(balance, today, expected):
 
 def test_days_until_due_without_bills():
     assert days_until_due(data_with(10.0, bills=[]), date(2026, 9, 10)) is None
+
+
+def test_last_payment_skips_payments_that_did_not_go_through():
+    def payment(day, status):
+        return CompletedPayment("One-Time", date(2026, 9, day), float(day), "CARD", status, None)
+
+    declined, paid = payment(22, "Declined"), payment(16, "Complete")
+    summary = AccountSummary("999900001111", 10.0, None)
+    data = CAWData(summary, Payments((), (declined, paid)), [])
+    assert _scheduled_attrs(data)["last_payment_date"] == "2026-09-16"
+    assert _scheduled_attrs(CAWData(summary, Payments((), (declined,)), [])) == {}

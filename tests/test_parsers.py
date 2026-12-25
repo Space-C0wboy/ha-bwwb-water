@@ -154,6 +154,40 @@ def test_parse_bill_bwwb_branded():
     )
 
 
+SEWER_SUMMARY = "JEFFERSON COUNTY SEWER SERVICE $56.02\n"
+
+
+def _without_sewer_details() -> str:
+    text = load_fixture("bill_caw.txt")
+    start = text.index("JEFFERSON COUNTY SEWER CHARGES")
+    return text[:start] + text[text.index("TOTAL AMOUNT DUE $") :]
+
+
+@pytest.mark.parametrize(
+    "summary", ["", "JEFFERSON COUNTY SEWER SERVICE $0.00\n"], ids=["none", "zero"]
+)
+def test_parse_bill_water_only(summary):
+    text = _without_sewer_details()
+    assert SEWER_SUMMARY in text
+    bill = parse_bill_text(text.replace(SEWER_SUMMARY, summary))
+    assert (bill.water_charges, bill.present_read, bill.consumption) == (43.97, 939.0, 4.0)
+    assert (bill.sewer_charges, bill.sewer_line_items) == (0.0, ())
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        _without_sewer_details(),  # the summary still bills sewer
+        load_fixture("bill_caw.txt").replace("TOTAL Sewer Charges", "Sewer Total"),
+        load_fixture("bill_caw.txt").replace("SEWER CHARGES", "SEWER FEES"),
+    ],
+    ids=["summary-only", "renamed-total", "renamed-heading"],
+)
+def test_parse_bill_unreadable_sewer_section_is_parse_error(text):
+    with pytest.raises(PortalParseError, match="[Ss]ewer|SEWER"):
+        parse_bill_text(text)
+
+
 def test_parse_bill_missing_meter_section():
     with pytest.raises(PortalParseError):
         parse_bill_text("INVOICE DATE: 09/02/2026\nnothing else")

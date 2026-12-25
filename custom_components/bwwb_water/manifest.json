@@ -4,7 +4,7 @@
   "version": "2.0.0",
   "documentation": "https://github.com/Space-C0wboy/ha-bwwb-water",
   "issue_tracker": "https://github.com/Space-C0wboy/ha-bwwb-water/issues",
-  "requirements": ["beautifulsoup4>=4.12", "pypdf>=5.0"],
+  "requirements": ["beautifulsoup4>=4.12", "pypdf>=7.2.0"],
   "dependencies": ["recorder"],
   "codeowners": ["@Space-C0wboy"],
   "iot_class": "cloud_polling",

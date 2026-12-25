@@ -1,5 +1,6 @@
 """Tests for the data update coordinator."""
 
+from dataclasses import replace
 from datetime import date
 from unittest.mock import patch
 
@@ -42,6 +43,23 @@ async def test_first_update_backfills_all_statements(hass, entry, hass_storage):
         "2026-08-04",
         "2026-09-02",
     }
+
+
+async def test_reissued_bill_replaces_the_original_everywhere(hass, entry):
+    july, original = BILLS[date(2026, 7, 2)], BILLS[date(2026, 8, 4)]
+    reissued = replace(original, invoice_date=date(2026, 9, 2), water_charges=40.00)
+    # The portal lists newest first, so the re-issue is fetched before the original.
+    parsed = {**BILLS, date(2026, 9, 2): reissued}
+
+    def parse(data: bytes):
+        return parsed[date.fromisoformat(data[5:].decode())]
+
+    with patch(PARSE, side_effect=parse), patch(IMPORT) as imp:
+        data = await CAWCoordinator(hass, entry, FakeClient())._async_update_data()
+    assert data.bills == [july, reissued]
+    assert data.latest == reissued
+    assert data.previous == july
+    assert imp.call_args.args[2] == data.bills
 
 
 async def test_second_update_downloads_nothing_new(hass, entry):
