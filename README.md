@@ -6,7 +6,7 @@
 
 Monthly meter reads, usage, bills, balance and autopay status from the Central Alabama Water customer portal, plus Energy-dashboard statistics with real billed water + sewer cost.
 
-Birmingham Water Works Board became **Central Alabama Water** in 2026 and moved its customer portal to `schedulepayment.com/alabama`. v2.0.0 of this integration talks to that portal directly. **The Playwright sidecar is no longer needed for water.**
+Birmingham Water Works Board became **Central Alabama Water** in 2026 and moved its customer portal to `schedulepayment.com/alabama`. v2.0.0 of this integration talks to that portal directly. **The Playwright sidecar is no longer needed, and the old `auth-service/` directory has been removed.** If you still run a copy of it, stop it: it gave its cached login token to any caller on the network who knew the username.
 
 ## Installation
 
@@ -57,9 +57,5 @@ If two accounts already shared the ids before this change, their old rows stay m
 
 - **invalid_auth**: check that you can log in at https://schedulepayment.com/alabama.
 - **portal_changed**: the portal's pages changed; open an issue with debug logs (`custom_components.bwwb_water: debug`).
-
-## The `auth-service/` directory
-
-It holds a Playwright sidecar still used by the separate Southern Company / Alabama Power integration. This integration no longer uses it.
 
 Not affiliated with Central Alabama Water.
