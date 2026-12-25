@@ -56,6 +56,7 @@ If two accounts already shared the ids before this change, their old rows stay m
 ## Troubleshooting
 
 - **invalid_auth**: check that you can log in at https://schedulepayment.com/alabama.
+- A session that the portal ends right after a good login does not ask for your password again. The update fails and the next poll retries (during setup it shows as **cannot_connect**).
 - **portal_changed**: the portal's pages changed; open an issue with debug logs (`custom_components.bwwb_water: debug`).
 
 Not affiliated with Central Alabama Water.

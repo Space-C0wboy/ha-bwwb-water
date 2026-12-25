@@ -119,7 +119,7 @@ and BWWB code are removed and the README states water no longer needs it.
    - Login page returned **without** the expected form fields →
      `CAWPortalChangedError`.
    - Any later request redirected to the login page → re-login once, retry
-     the request; a second redirect → `CAWAuthError`.
+     the request; a second redirect → `CAWConnectionError`.
 2. **Fetch + parse** AccountSummary, StatementHistory, PaymentSummary.
 3. **New PDFs only.** Parsed `Bill`s are persisted in an HA `Store`
    (`.storage/bwwb_water.<entry_id>`) keyed by statement date. Only statement

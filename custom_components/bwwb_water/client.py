@@ -118,7 +118,8 @@ class CAWClient:
             await self.login()
             resp = await self._request("GET", path)
             if resp.is_login_page:
-                raise CAWAuthError("the portal ended the session right after logging in")
+                # The password was just accepted, so retry on the next poll; no reauth.
+                raise CAWConnectionError("the portal ended the session right after logging in")
         if resp.is_unexpected_page:
             raise CAWPortalChangedError(
                 f"{path.partition('?')[0]} returned a page without the logged-in menu"

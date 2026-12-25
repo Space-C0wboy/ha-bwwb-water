@@ -100,7 +100,7 @@ async def test_expired_session_relogs_once(session):
         assert "Logout" in await client.get_statement_history_html()
 
 
-async def test_expired_session_twice_is_auth_error(session):
+async def test_expired_session_twice_is_connection_error(session):
     client = CAWClient(session, "TESTUSER", "pw")
     with aioresponses() as m:
         html(m, "get", BASE, LOGIN)
@@ -110,7 +110,7 @@ async def test_expired_session_twice_is_auth_error(session):
         html(m, "get", BASE, LOGIN)
         html(m, "post", f"{BASE}/Home/Login", SUMMARY)
         html(m, "get", f"{BASE}/Payment/SingleAccountPaymentSummary", LOGIN)
-        with pytest.raises(CAWAuthError):
+        with pytest.raises(CAWConnectionError):
             await client.get_payments_html()
 
 
