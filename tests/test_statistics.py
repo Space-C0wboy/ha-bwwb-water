@@ -5,6 +5,12 @@ from datetime import date, datetime
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
+import pytest
+from homeassistant.components.recorder.statistics import statistics_during_period
+from pytest_homeassistant_custom_component.components.recorder.common import (
+    async_wait_recording_done,
+)
+
 from custom_components.bwwb_water.statistics import (
     async_import_bill_statistics,
     build_statistics,
@@ -13,6 +19,11 @@ from custom_components.bwwb_water.statistics import (
 from .common import BILLS, make_bill
 
 TZ = ZoneInfo("America/Chicago")
+
+
+@pytest.fixture(autouse=True)
+def auto_enable_custom_integrations(recorder_mock, enable_custom_integrations):
+    yield
 
 
 def midnight(d: date) -> datetime:
@@ -54,7 +65,7 @@ def test_build_is_deterministic():
 
 async def test_import_calls_recorder(hass):
     with patch("custom_components.bwwb_water.statistics.async_add_external_statistics") as add:
-        async_import_bill_statistics(hass, list(BILLS.values()))
+        await async_import_bill_statistics(hass, list(BILLS.values()))
     assert [c.args[1]["statistic_id"] for c in add.call_args_list] == [
         "bwwb_water:water_consumption",
         "bwwb_water:water_cost",
@@ -68,7 +79,7 @@ def test_build_empty():
 
 async def test_import_empty_does_nothing(hass):
     with patch("custom_components.bwwb_water.statistics.async_add_external_statistics") as add:
-        async_import_bill_statistics(hass, [])
+        await async_import_bill_statistics(hass, [])
     assert add.call_count == 0
 
 
@@ -79,3 +90,36 @@ def test_reissued_bill_keeps_latest_invoice():
         consumption, cost = build_statistics([BILLS[date(2026, 8, 4)], *bills], TZ)
         assert [r["sum"] for r in consumption] == [0.0, 500.0, 900.0]
         assert cost[-1]["state"] == round(40.00 + 56.02, 2)
+
+
+@pytest.mark.parametrize("cached", [12, 14])
+async def test_reimport_continues_recorded_sums(recorder_mock, hass, cached):
+    """Neither a lost cache (12 of 14 bills left) nor a plain restart may change the history."""
+    reads = [date(2025 + m // 12, m % 12 + 1, 2) for m in range(15)]
+    bills = [
+        replace(make_bill(day, 900 + 5 * i, 5), previous_read_date=reads[i - 1])
+        for i, day in enumerate(reads)
+        if i
+    ]
+
+    async def recorded():
+        await async_wait_recording_done(hass)
+        stats = await recorder_mock.async_add_executor_job(
+            statistics_during_period,
+            hass,
+            midnight(reads[0]),
+            None,
+            {"bwwb_water:water_consumption", "bwwb_water:water_cost"},
+            "hour",
+            None,
+            {"state", "sum"},
+        )
+        return stats["bwwb_water:water_consumption"], stats["bwwb_water:water_cost"]
+
+    await async_import_bill_statistics(hass, bills)
+    before = await recorded()
+    assert [r["sum"] for r in before[0]] == [500.0 * i for i in range(15)]
+    assert before[1][-1]["sum"] == pytest.approx(14 * 99.99)
+
+    await async_import_bill_statistics(hass, bills[-cached:])
+    assert await recorded() == before

@@ -46,6 +46,7 @@ Settings → Dashboards → Energy → Water consumption → add **Central Alaba
 
 - Reads are monthly; the portal offers no daily or hourly data. Each month shows as one bar on its read date.
 - Data comes from the HTML account pages and the text of each statement PDF. Each PDF is downloaded once and cached in `.storage/`.
+- Removing the integration keeps its statistics. If you add it again, the totals continue from the recorded history.
 - The integration polls every 6 hours and only ever reads. It never makes payments or changes account settings.
 
 ## Troubleshooting
