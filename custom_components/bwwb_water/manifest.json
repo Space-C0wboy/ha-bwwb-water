@@ -1,7 +1,7 @@
 {
   "domain": "bwwb_water",
   "name": "Central Alabama Water",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "documentation": "https://github.com/Space-C0wboy/ha-bwwb-water",
   "issue_tracker": "https://github.com/Space-C0wboy/ha-bwwb-water/issues",
   "requirements": ["beautifulsoup4>=4.12", "pypdf>=7.2.0"],
