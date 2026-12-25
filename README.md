@@ -33,6 +33,8 @@ Upgrading from v1: just update and restart. The existing entry migrates automati
 | Scheduled Payment | — | e.g. `Waiting for bill`; last payment in attributes (only payments the portal marks `Complete`) |
 | Days Until Due | d | `0` when nothing is owed (attribute `paid: true`); negative when past due |
 
+The two period usage sensors have no long-term statistics: each holds one bill's amount, which Home Assistant cannot sum correctly. If you updated from a version that recorded them, Developer tools → Statistics reports that they no longer have a state class, and you can delete those old statistics there. For usage over time, use the statistics below.
+
 ## Energy dashboard
 
 The integration imports two long-term statistics, each with one data point per bill on the actual meter-read date (12 months backfilled on first setup):

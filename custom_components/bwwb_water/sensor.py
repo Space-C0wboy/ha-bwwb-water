@@ -127,12 +127,12 @@ SENSORS: tuple[CAWSensorDescription, ...] = (
             {"previous_read_date": d.latest.previous_read_date.isoformat()} if d.latest else {}
         ),
     ),
+    # No state_class on the period sensors: one bill's amount is not a running total to sum.
     CAWSensorDescription(
         key="current_period_ccf",
         name="Current Period Usage",
         icon="mdi:water",
         device_class=SensorDeviceClass.WATER,
-        state_class=SensorStateClass.TOTAL,
         native_unit_of_measurement=UnitOfVolume.CENTUM_CUBIC_FEET,
         suggested_unit_of_measurement=UnitOfVolume.CENTUM_CUBIC_FEET,
         value_fn=_latest(lambda b: b.consumption),
@@ -143,7 +143,6 @@ SENSORS: tuple[CAWSensorDescription, ...] = (
         name="Previous Period Usage",
         icon="mdi:water-outline",
         device_class=SensorDeviceClass.WATER,
-        state_class=SensorStateClass.TOTAL,
         native_unit_of_measurement=UnitOfVolume.CENTUM_CUBIC_FEET,
         suggested_unit_of_measurement=UnitOfVolume.CENTUM_CUBIC_FEET,
         value_fn=_previous(lambda b: b.consumption),

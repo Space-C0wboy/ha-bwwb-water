@@ -81,6 +81,11 @@ async def test_sensor_attributes(hass, entry):
     )
 
 
+async def test_period_usage_records_no_statistics(hass, entry):
+    for key in ("current_period_ccf", "prev_period_ccf"):
+        assert "state_class" not in state(hass, entry, key).attributes, key
+
+
 def data_with(balance: float, bills=None) -> CAWData:
     bills = [BILLS[d] for d in sorted(BILLS)] if bills is None else bills
     return CAWData(AccountSummary("999900001111", balance, None), Payments((), ()), bills)
